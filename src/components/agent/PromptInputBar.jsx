@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useDeferredValue, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Send, Square, Paperclip } from 'lucide-react';
 import { useAttachments, appendAttachmentRefs } from './useAttachments';
 import AttachmentStrip from './AttachmentStrip';
@@ -35,8 +35,9 @@ export default function PromptInputBar({
   onInjectSystemMessage
 }) {
   const [prompt, setPrompt] = useState('');
-  const deferredPrompt = useDeferredValue(prompt);
   const onChangePrompt = setPrompt;
+  const lastHeightRef = useRef(28);
+  const prevLenRef = useRef(0);
 
   useEffect(() => {
     if (setPromptRef) setPromptRef.current = setPrompt;
@@ -76,14 +77,37 @@ export default function PromptInputBar({
     resetHistoryIndex
   } = usePromptHistory(prompt, onChangePrompt, inputRef);
 
-  // Ajuste elástico de altura batched en rAF para evitar layout reflow síncrono en cada tecla
+  // Ajuste elástico de altura sin reflow ni mutación DOM cuando la altura no cambia
   useEffect(() => {
     const el = inputRef?.current;
     if (!el) return undefined;
+    const len = prompt.length;
+    const isShrinking = len < prevLenRef.current;
+    prevLenRef.current = len;
+
+    if (len === 0) {
+      if (lastHeightRef.current !== 28) {
+        el.style.height = '28px';
+        lastHeightRef.current = 28;
+      }
+      return undefined;
+    }
+
+    if (!isShrinking && lastHeightRef.current === 28 && !prompt.includes('\n') && el.scrollHeight <= 28) {
+      return undefined;
+    }
+
     const rafId = requestAnimationFrame(() => {
-      el.style.height = 'auto';
-      const scrollH = el.scrollHeight;
-      el.style.height = `${Math.min(Math.max(scrollH, 28), 160)}px`;
+      if (isShrinking && lastHeightRef.current > 28) {
+        el.style.height = 'auto';
+      }
+      const nextH = Math.min(Math.max(el.scrollHeight, 28), 160);
+      if (nextH !== lastHeightRef.current) {
+        el.style.height = `${nextH}px`;
+        lastHeightRef.current = nextH;
+      } else if (isShrinking && lastHeightRef.current > 28) {
+        el.style.height = `${lastHeightRef.current}px`;
+      }
     });
     return () => cancelAnimationFrame(rafId);
   }, [prompt, inputRef]);
@@ -189,10 +213,10 @@ export default function PromptInputBar({
     }
   };
 
-  const inlineTokens = useMemo(
-    () => tokenize(deferredPrompt).filter((t) => t.type !== 'text'),
-    [deferredPrompt]
-  );
+  const inlineTokens = useMemo(() => {
+    if (!prompt.includes('@') && !prompt.includes('{{')) return [];
+    return tokenize(prompt).filter((t) => t.type !== 'text');
+  }, [prompt]);
   const allRefTokens = useMemo(
     () => [...explicitRefs, ...inlineTokens],
     [explicitRefs, inlineTokens]
@@ -266,7 +290,7 @@ export default function PromptInputBar({
 
       <div className="terminal-input-actions">
         <PromptTelemetryBadge
-          prompt={deferredPrompt}
+          prompt={prompt}
           explicitRefsCount={allRefTokens.length}
           activeModel={activeModel}
           effectiveEffort={effectiveEffort}

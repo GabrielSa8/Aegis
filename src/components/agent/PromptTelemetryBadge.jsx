@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useDeferredValue } from 'react';
 import { Sparkles, Shield } from 'lucide-react';
 
 /**
@@ -112,12 +112,16 @@ function PromptTelemetryBadge({
   effectiveEffort = 'auto',
   onSwitchToFlash
 }) {
+  const deferredPrompt = useDeferredValue(prompt);
   const chars = prompt.length;
   const tokens = estimateTokens(prompt, explicitRefsCount);
-  const hint = checkEfficiencyHint(prompt, activeModel, effectiveEffort);
+  const hint = useMemo(
+    () => checkEfficiencyHint(deferredPrompt, activeModel, effectiveEffort),
+    [deferredPrompt, activeModel, effectiveEffort]
+  );
   const harnessRoute = useMemo(
-    () => (effectiveEffort === 'auto' ? computeLiveHarnessRoute(prompt) : null),
-    [prompt, effectiveEffort]
+    () => (effectiveEffort === 'auto' ? computeLiveHarnessRoute(deferredPrompt) : null),
+    [deferredPrompt, effectiveEffort]
   );
 
   if (chars === 0 && explicitRefsCount === 0) return null;

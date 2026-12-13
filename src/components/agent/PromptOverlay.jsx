@@ -24,6 +24,10 @@ export default function PromptOverlay({
 
   const updateMentionState = useCallback(() => {
     if (!inputRef.current) return;
+    if (!prompt.includes('@')) {
+      setActiveMention((prev) => (prev === null ? prev : null));
+      return;
+    }
     const caret = inputRef.current.selectionStart || 0;
     const mention = getActiveMention(prompt, caret);
     setActiveMention((prev) => {
