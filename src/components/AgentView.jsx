@@ -43,8 +43,6 @@ export default function AgentView() {
     effortMode,
     setEffortMode,
     operatorName,
-    prompt,
-    setPrompt,
     loading,
     loadingProgress,
     copiedId,
@@ -76,9 +74,10 @@ export default function AgentView() {
   } = useAgent();
 
   const promptInputRef = useRef(null);
+  const setPromptRef = useRef(null);
 
   const handleSelectMacro = (macroText) => {
-    setPrompt(macroText);
+    setPromptRef.current?.(macroText);
     setTimeout(() => {
       promptInputRef.current?.focus();
     }, 20);
@@ -195,9 +194,8 @@ export default function AgentView() {
 
         <PromptInputBar
           inputRef={promptInputRef}
-          prompt={prompt}
-          onChangePrompt={setPrompt}
-          onSubmit={handleSend}
+          setPromptRef={setPromptRef}
+          onSubmit={(text, effort) => handleSend(text, effort, () => setPromptRef.current?.(''))}
           onStop={handleStop}
           loading={loading}
           activeContextLabel={activeContext.label}

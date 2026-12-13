@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useDeferredValue, useMemo } from 'react';
 import { Send, Square, Paperclip } from 'lucide-react';
 import { useAttachments, appendAttachmentRefs } from './useAttachments';
 import AttachmentStrip from './AttachmentStrip';
@@ -13,8 +13,7 @@ import { resolvePromptReferences } from './promptReferences';
 import { tokenize, removeRange } from './promptTokens';
 
 export default function PromptInputBar({
-  prompt,
-  onChangePrompt,
+  setPromptRef,
   onSubmit,
   onStop,
   loading,
@@ -35,6 +34,13 @@ export default function PromptInputBar({
   agentType,
   onInjectSystemMessage
 }) {
+  const [prompt, setPrompt] = useState('');
+  const deferredPrompt = useDeferredValue(prompt);
+  const onChangePrompt = setPrompt;
+
+  useEffect(() => {
+    if (setPromptRef) setPromptRef.current = setPrompt;
+  }, [setPromptRef]);
   const {
     isOpen: isSlashOpen,
     filteredCommands: slashCommands,
@@ -70,13 +76,16 @@ export default function PromptInputBar({
     resetHistoryIndex
   } = usePromptHistory(prompt, onChangePrompt, inputRef);
 
-  // Ajuste elástico de altura según contenido multilínea (base mínima 28px para trazos descendentes)
+  // Ajuste elástico de altura batched en rAF para evitar layout reflow síncrono en cada tecla
   useEffect(() => {
-    if (inputRef && inputRef.current) {
-      inputRef.current.style.height = 'auto';
-      const scrollH = inputRef.current.scrollHeight;
-      inputRef.current.style.height = `${Math.min(Math.max(scrollH, 28), 160)}px`;
-    }
+    const el = inputRef?.current;
+    if (!el) return undefined;
+    const rafId = requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      const scrollH = el.scrollHeight;
+      el.style.height = `${Math.min(Math.max(scrollH, 28), 160)}px`;
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [prompt, inputRef]);
 
   const fileInputRef = useRef(null);
@@ -180,8 +189,14 @@ export default function PromptInputBar({
     }
   };
 
-  const inlineTokens = tokenize(prompt).filter((t) => t.type !== 'text');
-  const allRefTokens = [...explicitRefs, ...inlineTokens];
+  const inlineTokens = useMemo(
+    () => tokenize(deferredPrompt).filter((t) => t.type !== 'text'),
+    [deferredPrompt]
+  );
+  const allRefTokens = useMemo(
+    () => [...explicitRefs, ...inlineTokens],
+    [explicitRefs, inlineTokens]
+  );
 
   const handleRemoveRefToken = (tok) => {
     if (explicitRefs.some((r) => r === tok || (r.value === tok.value && r.arg === tok.arg))) {
@@ -251,7 +266,7 @@ export default function PromptInputBar({
 
       <div className="terminal-input-actions">
         <PromptTelemetryBadge
-          prompt={prompt}
+          prompt={deferredPrompt}
           explicitRefsCount={allRefTokens.length}
           activeModel={activeModel}
           effectiveEffort={effectiveEffort}

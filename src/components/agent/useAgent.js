@@ -46,7 +46,6 @@ export function useAgent() {
 
   const [showContextModal, setShowContextModal] = useState(false);
   const [operatorName, setOperatorName] = useState('Operador');
-  const [prompt, setPrompt] = useState('');
   const [agentType, setAgentType] = useState('agy');
 
   // Carga reactiva de perfil, proveedor configurado y estado del Harness Aegis
@@ -187,8 +186,6 @@ export function useAgent() {
     effortMode,
     setEffortMode,
     operatorName,
-    prompt,
-    setPrompt,
     loading: streamManager.loading,
     loadingProgress: streamManager.loadingProgress,
     copiedId: streamManager.copiedId,
@@ -209,7 +206,8 @@ export function useAgent() {
     setActiveModel: streamManager.setActiveModel,
     agentType,
     handlePermissionResponse: streamManager.handlePermissionResponse,
-    handleSend: (customPrompt, effortOverride) => streamManager.handleSend(customPrompt, prompt, setPrompt, effortOverride),
+    handleSend: (customPrompt, effortOverride, clearInput) =>
+      streamManager.handleSend(customPrompt, customPrompt || '', clearInput, effortOverride),
     handleStop: streamManager.handleStop,
     clearHistory: streamManager.clearHistory,
     macros,
